@@ -1,60 +1,86 @@
 import { SortableItemProps } from '@/common/types';
-import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, SquarePen, X } from 'lucide-react';
+import { GripVertical, SquarePen, Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
 
 function SortableItem({ product, onEdit, onRemove }: SortableItemProps) {
-  const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: product.name });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
     transition,
-    color: product.color,
-  };
+    isDragging,
+  } = useSortable({ id: product.name });
 
   return (
     <li
       ref={setNodeRef}
-      style={style}
-      className="flex justify-between items-center p-2 border-b"
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+      className={cn(
+        'relative flex items-center gap-1.5 rounded-xl border bg-card p-1.5 text-card-foreground shadow-xs',
+        isDragging && 'z-10 border-ring shadow-md'
+      )}
     >
-      <div className="relative">
-        <div
-          {...attributes}
-          {...listeners}
-          className="cursor-grab absolute left-0"
-        >
-          <GripVertical />
-        </div>
-        <div className="ml-8 flex h-5 items-center space-x-4 text-sm">
-          <strong>{product.name}</strong>
-          <Separator orientation="vertical" />
-          <span className="text-gray-500">
+      <Button
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        type="button"
+        size="icon"
+        variant="ghost"
+        aria-label={`Reorder product: ${product.name}`}
+        title="Reorder product"
+        data-vaul-no-drag
+        className="size-10 touch-none cursor-grab text-muted-foreground active:cursor-grabbing sm:size-9"
+      >
+        <GripVertical aria-hidden="true" />
+      </Button>
+
+      <div className="flex min-w-0 flex-1 items-start gap-2">
+        <span
+          aria-hidden="true"
+          className="mt-1 size-3 shrink-0 rounded-full border"
+          style={{ backgroundColor: product.color }}
+        />
+        <div className="min-w-0">
+          <strong className="block text-sm font-semibold [overflow-wrap:anywhere]">
+            {product.name}
+          </strong>
+          <span className="block text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
             {product.width}x{product.height}x{product.length} {product.unit}
           </span>
         </div>
       </div>
-      <div className="text-nowrap">
+
+      <div className="flex shrink-0 items-center">
         <Button
-          variant="outline"
+          type="button"
+          variant="ghost"
           size="icon"
           onClick={() => onEdit(product.name)}
-          className="cursor-pointer hover:text-blue-700 mx-4"
-          aria-label="Edit product"
+          className="size-10 cursor-pointer text-muted-foreground sm:size-9"
+          aria-label={`Edit product: ${product.name}`}
+          title="Edit product"
         >
-          <SquarePen />
+          <SquarePen aria-hidden="true" />
         </Button>
         <Button
-          variant="outline"
+          type="button"
+          variant="ghost"
           size="icon"
           onClick={() => onRemove(product.name)}
-          className="cursor-pointer hover:text-red-700"
-          aria-label="Remove product"
+          className="size-10 cursor-pointer text-muted-foreground hover:text-destructive sm:size-9"
+          aria-label={`Remove product: ${product.name}`}
+          title="Remove product"
         >
-          <X />
+          <Trash2 aria-hidden="true" />
         </Button>
       </div>
     </li>

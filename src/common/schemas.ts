@@ -5,8 +5,8 @@ export const productSchema = z.object({
   idx: z.string().trim().optional(),
   name: z
     .string()
-    .min(1, 'Name is required')
     .trim()
+    .min(1, 'Name is required')
     .refine(
       (val) => {
         return !/[,;'"?#@&=+*%():![\]{}|\\^$]/.test(val);

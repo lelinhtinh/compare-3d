@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { description } from '@/../package.json';
 import App from '@/App';
+import { page } from '@vitest/browser/context';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
@@ -22,21 +23,22 @@ vi.mock('nuqs', () => {
 });
 
 describe('App', () => {
-  it('renders the App component in mobile size', () => {
-    const originalMatchMedia = window.matchMedia;
-    window.matchMedia = (query) => ({
-      matches: query === '(min-width: 768px)' ? false : true,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    });
-    const { container } = render(<App />);
-    expect(container.querySelector('.lucide.lucide-cog')).toBeInTheDocument();
-    window.matchMedia = originalMatchMedia;
+  it('opens and closes the product editor on a narrow screen', async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(320, 720);
+    try {
+      const { getByRole } = render(<App />);
+      const trigger = getByRole('button', { name: 'Manage products' });
+      await trigger.click();
+
+      const drawer = page.getByRole('dialog', { name: 'Manage products' });
+      await expect.element(drawer).toBeVisible();
+      await expect.element(drawer.getByRole('combobox', { name: 'Unit' })).toBeVisible();
+      await drawer.getByRole('button', { name: 'Back to preview' }).click();
+      await expect.element(drawer).not.toBeInTheDocument();
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
   });
 
   it('renders header with title and subtitle', async () => {
@@ -47,8 +49,7 @@ describe('App', () => {
 
   it('renders Preview component with a canvas', async () => {
     const { container } = render(<App />);
-    const canvasElement = container.querySelector('canvas');
-    expect(canvasElement).toBeInTheDocument();
+    await expect.poll(() => container.querySelector('canvas')).not.toBeNull();
   });
 
   it('should CRUD the product successfully', async () => {
@@ -56,33 +57,33 @@ describe('App', () => {
 
     // Create
     await getByPlaceholder('Enter a unique name').fill('Test Product');
-    await getByPlaceholder('Width').fill('100');
-    await getByPlaceholder('Height').fill('50');
-    await getByPlaceholder('Length').fill('200');
-    await getByText('Submit').click();
+    await getByLabelText('Width').fill('100');
+    await getByLabelText('Height').fill('50');
+    await getByLabelText('Length').fill('200');
+    await getByText('Add product', { exact: true }).click();
 
     await expect
       .element(getByPlaceholder('Enter a unique name'))
       .toHaveValue('');
-    await expect.element(getByText('Test Product')).toBeInTheDocument();
+    await expect.element(getByText('Test Product', { exact: true })).toBeInTheDocument();
     await expect.element(getByText('100x50x200 mm')).toBeInTheDocument();
-    await expect.element(getByLabelText('Edit product')).toBeInTheDocument();
-    await expect.element(getByLabelText('Remove product')).toBeInTheDocument();
+    await expect.element(getByLabelText('Edit product: Test Product')).toBeInTheDocument();
+    await expect.element(getByLabelText('Remove product: Test Product')).toBeInTheDocument();
 
     // Edit
-    await getByLabelText('Edit product').click();
+    await getByLabelText('Edit product: Test Product').click();
     await expect
       .element(getByPlaceholder('Enter a unique name'))
       .toHaveValue('Test Product');
     await getByPlaceholder('Enter a unique name').fill('Modified Product');
     await getByLabelText('Sort dimensions').click();
-    await getByText('Submit').click();
+    await getByText('Save changes').click();
 
-    await expect.element(getByText('Modified Product')).toBeInTheDocument();
+    await expect.element(getByText('Modified Product', { exact: true })).toBeInTheDocument();
     await expect.element(getByText('50x200x100 mm')).toBeInTheDocument();
 
     // Remove
-    await getByLabelText('Remove product').click();
-    await expect.element(getByText('Modified Product')).not.toBeInTheDocument();
+    await getByLabelText('Remove product: Modified Product').click();
+    await expect.element(getByText('Modified Product', { exact: true })).not.toBeInTheDocument();
   });
 });

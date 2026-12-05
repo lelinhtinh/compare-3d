@@ -16,9 +16,10 @@ export interface ProductFormProps {
   products: Product[];
   setProducts: Dispatch<SetStateAction<Product[]>>;
   editingProduct?: Product | null;
+  onEditingDone?: () => void;
 }
 
-export type SettingProps = Omit<ProductFormProps, 'editingProduct'>;
+export type SettingProps = Omit<ProductFormProps, 'editingProduct' | 'onEditingDone'>;
 
 export type PreviewProps = Pick<ProductFormProps, 'products'>;
 

@@ -11,7 +11,7 @@ describe('ProductForm', () => {
   });
 
   it('should render the form fields correctly', async () => {
-    const { getByPlaceholder, getByText } = render(
+    const { getByPlaceholder, getByLabelText, getByRole } = render(
       <ProductForm
         products={[]}
         setProducts={mockSetProducts}
@@ -22,14 +22,14 @@ describe('ProductForm', () => {
     await expect
       .element(getByPlaceholder('Enter a unique name'))
       .toBeInTheDocument();
-    await expect.element(getByPlaceholder('Width')).toBeInTheDocument();
-    await expect.element(getByPlaceholder('Height')).toBeInTheDocument();
-    await expect.element(getByPlaceholder('Length')).toBeInTheDocument();
-    await expect.element(getByText('Submit')).toBeInTheDocument();
+    await expect.element(getByLabelText('Width')).toBeInTheDocument();
+    await expect.element(getByLabelText('Height')).toBeInTheDocument();
+    await expect.element(getByLabelText('Length')).toBeInTheDocument();
+    await expect.element(getByRole('button', { name: 'Add product' })).toBeInTheDocument();
   });
 
   it('should call setProducts with a new product on form submission', async () => {
-    const { getByPlaceholder, getByText } = render(
+    const { getByPlaceholder, getByLabelText, getByRole } = render(
       <ProductForm
         products={[]}
         setProducts={mockSetProducts}
@@ -38,16 +38,16 @@ describe('ProductForm', () => {
     );
 
     await getByPlaceholder('Enter a unique name').fill('Test Product');
-    await getByPlaceholder('Width').fill('100');
-    await getByPlaceholder('Height').fill('50');
-    await getByPlaceholder('Length').fill('200');
-    await getByText('Submit').click();
+    await getByLabelText('Width').fill('100');
+    await getByLabelText('Height').fill('50');
+    await getByLabelText('Length').fill('200');
+    await getByRole('button', { name: 'Add product' }).click();
 
     expect(mockSetProducts).toHaveBeenCalledWith(expect.any(Function));
   });
 
   it('should reset the form after submission', async () => {
-    const { getByPlaceholder, getByText } = render(
+    const { getByPlaceholder, getByLabelText, getByRole } = render(
       <ProductForm
         products={[]}
         setProducts={mockSetProducts}
@@ -56,10 +56,10 @@ describe('ProductForm', () => {
     );
 
     await getByPlaceholder('Enter a unique name').fill('Test Product');
-    await getByPlaceholder('Width').fill('100');
-    await getByPlaceholder('Height').fill('50');
-    await getByPlaceholder('Length').fill('200');
-    await getByText('Submit').click();
+    await getByLabelText('Width').fill('100');
+    await getByLabelText('Height').fill('50');
+    await getByLabelText('Length').fill('200');
+    await getByRole('button', { name: 'Add product' }).click();
 
     await expect
       .element(getByPlaceholder('Enter a unique name'))
@@ -92,7 +92,7 @@ describe('ProductForm', () => {
   });
 
   it('should validate dimensions before submission', async () => {
-    const { getByText } = render(
+    const { getByText, getByRole, getByLabelText } = render(
       <ProductForm
         products={[]}
         setProducts={mockSetProducts}
@@ -100,9 +100,13 @@ describe('ProductForm', () => {
       />
     );
 
-    await getByText('Submit').click();
+    await getByRole('button', { name: 'Add product' }).click();
 
     expect(mockSetProducts).not.toHaveBeenCalled();
     await expect.element(getByText('Name is required')).toBeInTheDocument();
+
+    await getByLabelText('Product name').fill('Test Product');
+    await getByRole('button', { name: 'Add product' }).click();
+    await expect.element(getByText('Width is required')).toBeInTheDocument();
   });
 });

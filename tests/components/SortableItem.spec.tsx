@@ -24,7 +24,7 @@ describe('SortableItem', () => {
   });
 
   it('renders correctly with product details', async () => {
-    const { getByLabelText, getByText } = render(
+    const { getByRole, getByText } = render(
       <SortableItem
         product={product}
         onEdit={mockOnEdit}
@@ -34,12 +34,16 @@ describe('SortableItem', () => {
 
     await expect.element(getByText('Test Product')).toBeInTheDocument();
     await expect.element(getByText('100x50x200 mm')).toBeInTheDocument();
-    await expect.element(getByLabelText('Edit product')).toBeInTheDocument();
-    await expect.element(getByLabelText('Remove product')).toBeInTheDocument();
+    await expect
+      .element(getByRole('button', { name: 'Edit product: Test Product' }))
+      .toBeInTheDocument();
+    await expect
+      .element(getByRole('button', { name: 'Remove product: Test Product' }))
+      .toBeInTheDocument();
   });
 
   it('calls onEdit when the edit button is clicked', async () => {
-    const { getByLabelText } = render(
+    const { getByRole } = render(
       <SortableItem
         product={product}
         onEdit={mockOnEdit}
@@ -47,13 +51,13 @@ describe('SortableItem', () => {
       />
     );
 
-    await getByLabelText('Edit product').click();
+    await getByRole('button', { name: 'Edit product: Test Product' }).click();
     expect(mockOnEdit).toHaveBeenCalledWith('Test Product');
     expect(mockOnEdit).toHaveBeenCalledTimes(1);
   });
 
   it('calls onRemove when the remove button is clicked', async () => {
-    const { getByLabelText } = render(
+    const { getByRole } = render(
       <SortableItem
         product={product}
         onEdit={mockOnEdit}
@@ -61,7 +65,7 @@ describe('SortableItem', () => {
       />
     );
 
-    await getByLabelText('Remove product').click();
+    await getByRole('button', { name: 'Remove product: Test Product' }).click();
     expect(mockOnRemove).toHaveBeenCalledWith('Test Product');
     expect(mockOnRemove).toHaveBeenCalledTimes(1);
   });

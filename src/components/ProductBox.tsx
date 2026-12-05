@@ -25,17 +25,13 @@ function ProductBox({ product, position, scaleFactor }: ProductBoxProps) {
       </Box>
       {showTooltip && (
         <Html position={position} center style={{ pointerEvents: 'none' }}>
-          <div
-            style={{
-              background: color || 'rgba(0,0,0,0.8)',
-              color: 'white',
-              padding: '4px 8px',
-              borderRadius: '4px',
-              fontSize: '14px',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {product.name}
+          <div className="flex max-w-50 items-center gap-2 rounded-lg border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-md">
+            <span
+              aria-hidden="true"
+              className="size-2.5 shrink-0 rounded-full border"
+              style={{ backgroundColor: color }}
+            />
+            <span className="wrap-anywhere">{product.name}</span>
           </div>
         </Html>
       )}

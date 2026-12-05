@@ -1,10 +1,11 @@
 import { Product, UnitEnum } from '@/common/types';
 import { Setting } from '@/components/Setting';
+import { userEvent } from '@vitest/browser/context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
 const productA = {
-  idx: 'Product A',
+  idx: 'legacy-product-id',
   name: 'Product A',
   width: 10,
   height: 20,
@@ -40,30 +41,56 @@ describe('Setting', () => {
   });
 
   it('removes a product when handleRemove is called', async () => {
-    const { getByLabelText } = render(
+    const { getByRole } = render(
       <Setting products={sampleProducts} setProducts={mockSetProducts} />
     );
-    const removeBtnA = getByLabelText('Remove product').first();
-    await removeBtnA.click();
+    await getByRole('button', { name: 'Remove product: Product A' }).click();
     expect(mockSetProducts).toHaveBeenCalledWith([productB]);
   });
 
-  it('edits a product when handleEdit is called', async () => {
-    const { getByLabelText, getByPlaceholder } = render(
+  it('edits a product whose stored ID differs from its name', async () => {
+    const { getByRole, getByPlaceholder } = render(
       <Setting products={sampleProducts} setProducts={mockSetProducts} />
     );
-    const editBtnA = getByLabelText('Edit product').first();
-    await editBtnA.click();
+    await getByRole('button', { name: 'Edit product: Product A' }).click();
     await expect
       .element(getByPlaceholder('Enter a unique name'))
       .toHaveValue(productA.name);
+
+    await getByRole('button', { name: 'Save changes' }).click();
+    const update = mockSetProducts.mock.lastCall?.[0];
+    expect(update(sampleProducts)).toEqual([
+      { ...productA, idx: productA.name },
+      productB,
+    ]);
   });
 
-  it('clears all products when avatar is clicked', async () => {
-    const { getByAltText } = render(
+  it('clears all products only after confirmation', async () => {
+    const { getByRole } = render(
       <Setting products={sampleProducts} setProducts={mockSetProducts} />
     );
-    await getByAltText('3d').click();
+    const clearAll = getByRole('button', { name: 'Clear all' });
+    const confirmation = getByRole('group', { name: 'Confirm clear all' });
+
+    await clearAll.click();
+    await expect.element(confirmation).toBeVisible();
+    await getByRole('button', { name: 'Keep products' }).click();
+    await expect.element(confirmation).not.toBeInTheDocument();
+    await expect.element(clearAll).toHaveFocus();
+    expect(mockSetProducts).not.toHaveBeenCalled();
+
+    await clearAll.click();
+    await getByRole('button', { name: 'Remove all' }).click();
     expect(mockSetProducts).toHaveBeenCalledWith([]);
+  });
+
+  it('reorders products with the keyboard drag handle', async () => {
+    const { getByRole } = render(
+      <Setting products={sampleProducts} setProducts={mockSetProducts} />
+    );
+    const handle = getByRole('button', { name: 'Reorder product: Product A' });
+    (handle.element() as HTMLButtonElement).focus();
+    await userEvent.keyboard('{Space}{ArrowDown}{Space}');
+    expect(mockSetProducts).toHaveBeenCalledWith([productB, productA]);
   });
 });

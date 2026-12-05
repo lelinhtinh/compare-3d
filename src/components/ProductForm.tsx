@@ -10,13 +10,6 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { extractDimensionsFromClipboard } from '@/helpers/extractDimensionsFromClipboard';
 import { generateColor } from '@/helpers/generateColor';
 import { getExistingNames } from '@/helpers/getExistingNames';
@@ -24,86 +17,74 @@ import { sortDimensions } from '@/helpers/sortDimensions';
 import { validateDimensions } from '@/helpers/validateDimensions';
 import { validateName } from '@/helpers/validateName';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Baseline } from 'lucide-react';
-import { useEffect } from 'react';
+import { Check, Plus } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Switch } from './ui/switch';
+
+const newProduct: Product = {
+  idx: '',
+  name: '',
+  width: null,
+  height: null,
+  length: null,
+  unit: UnitEnum.mm,
+  sortable: false,
+};
+
+function generateProductColor(products: Product[]) {
+  return generateColor(products.flatMap(({ color }) => (color ? [color] : [])));
+}
 
 export function ProductForm({
   products,
   setProducts,
   editingProduct,
+  onEditingDone,
 }: ProductFormProps) {
-  const newColor = generateUniqueColor();
+  const hintId = useId();
+  const [draftColor, setDraftColor] = useState(() => generateProductColor(products));
+  const [status, setStatus] = useState('');
   const form = useForm<Product>({
     resolver: zodResolver(productSchema),
-    defaultValues: {
-      idx: '',
-      name: '',
-      width: null,
-      height: null,
-      length: null,
-      unit: UnitEnum.mm,
-      sortable: false,
-      color: newColor,
-    },
+    defaultValues: newProduct,
   });
 
   useEffect(() => {
-    form.setFocus('name');
-  }, [form]);
-
-  useEffect(() => {
-    form.reset(editingProduct || { sortable: form.getValues('sortable') });
+    form.reset(editingProduct ?? { ...newProduct, sortable: form.getValues('sortable') });
+    if (editingProduct) {
+      const frame = requestAnimationFrame(() => form.setFocus('name'));
+      return () => cancelAnimationFrame(frame);
+    }
   }, [form, editingProduct]);
 
-  function generateUniqueColor() {
-    const existingColors = products
-      .map((product) => product.color)
-      .filter((color): color is string => color !== undefined);
-    return generateColor(existingColors);
+  function resetDraft() {
+    form.reset({ ...newProduct, sortable: form.getValues('sortable') });
   }
 
   function onSubmit(values: Product) {
     if (!validateDimensions(form, values)) return;
-    if (!validateName(form, values, getExistingNames(products, values.idx)))
-      return;
+    if (!validateName(form, values, getExistingNames(products, values.idx))) return;
 
     if (values.sortable) sortDimensions(values);
+    const product = { ...values, idx: values.name, color: values.color || draftColor };
 
-    if (values?.idx) {
-      updateProduct(values);
+    if (values.idx) {
+      setProducts((previous) =>
+        previous.map((item) => ((item.idx ?? item.name) === values.idx ? product : item))
+      );
+      setStatus(`Saved changes to ${product.name}.`);
+      onEditingDone?.();
     } else {
-      addNewProduct(values);
+      setProducts((previous) => [...previous, product]);
+      setDraftColor(generateProductColor([...products, product]));
+      setStatus(`Added ${product.name}.`);
     }
 
-    resetFormAndFocus();
-  }
-
-  function resetFormAndFocus() {
-    form.reset({
-      sortable: form.getValues('sortable'),
-      color: generateUniqueColor(),
-    });
-    setTimeout(() => {
-      form.setFocus('name');
-    }, 0);
-  }
-
-  function updateProduct(values: Product) {
-    setProducts((prev) =>
-      prev.map((product) =>
-        product.idx === values.idx
-          ? { ...product, ...values, idx: values.name }
-          : product
-      )
-    );
-  }
-
-  function addNewProduct(values: Product) {
-    setProducts((prev) => {
-      return [...prev, { ...values, idx: values.name }];
-    });
+    resetDraft();
+    if (window.matchMedia('(pointer: fine)').matches) {
+      requestAnimationFrame(() => form.setFocus('name'));
+    }
   }
 
   function renderDimensionField(
@@ -115,33 +96,29 @@ export function ProductForm({
         control={form.control}
         name={name}
         render={({ field }) => (
-          <FormItem>
+          <FormItem className="min-w-0">
             <FormLabel>{label}</FormLabel>
             <FormControl>
               <Input
-                placeholder={label}
+                className="h-10 px-2 font-mono tabular-nums"
                 type="number"
-                step=".001"
+                inputMode="decimal"
+                step="any"
                 {...field}
                 value={field.value ?? ''}
-                onChange={(e) =>
-                  field.onChange(
-                    e.target.value ? parseFloat(e.target.value) : undefined
-                  )
-                }
-                onPaste={(e) => {
-                  e.preventDefault();
-                  const clipboardData = e.clipboardData
-                    .getData('text/plain')
-                    .toLowerCase()
-                    .trim();
-                  if (!extractDimensionsFromClipboard(form, clipboardData)) {
-                    field.onChange(clipboardData);
+                onChange={(event) => {
+                  const value = event.currentTarget.valueAsNumber;
+                  field.onChange(Number.isNaN(value) ? null : value);
+                }}
+                onPaste={(event) => {
+                  const text = event.clipboardData.getData('text/plain').toLowerCase().trim();
+                  if (extractDimensionsFromClipboard(form, text)) {
+                    event.preventDefault();
                   }
                 }}
               />
             </FormControl>
-            <FormMessage />
+            <FormMessage className="text-xs" />
           </FormItem>
         )}
       />
@@ -150,121 +127,108 @@ export function ProductForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <FormField
-          control={form.control}
-          name="idx"
-          render={({ field }) => (
-            <FormControl>
-              <Input type="hidden" {...field} />
-            </FormControl>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Product name</FormLabel>
-              <div className="flex items-center gap-2">
-                <FormControl>
-                  <Input placeholder="Enter a unique name" {...field} />
-                </FormControl>
-                <FormField
-                  control={form.control}
-                  name="color"
-                  render={({ field: colorField }) => (
-                    <FormItem className="mb-0">
-                      <FormControl>
-                        <label>
-                          <input
-                            type="color"
-                            className="sr-only"
-                            name="color"
-                            value={colorField.value || newColor}
-                            onChange={(e) =>
-                              colorField.onChange(e.target.value)
-                            }
-                            tabIndex={-1}
-                          />
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="outline"
-                            className="cursor-pointer"
-                            style={{ background: colorField.value || newColor }}
-                            asChild
-                          >
-                            <span>
-                              <Baseline />
-                            </span>
-                          </Button>
-                        </label>
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className="grid grid-cols-4 gap-4 w-full sm:grid-cols-4 mb-0">
-          {renderDimensionField('width', 'Width')}
-          {renderDimensionField('height', 'Height')}
-          {renderDimensionField('length', 'Length')}
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <FormField
             control={form.control}
-            name="unit"
+            name="name"
             render={({ field }) => (
-              <FormItem className="place-self-end">
-                <FormLabel htmlFor="select_unit">Unit</FormLabel>
+              <FormItem>
+                <FormLabel>Product name</FormLabel>
                 <FormControl>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="select_unit">
-                      <SelectValue placeholder="Select Unit" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.values(UnitEnum).map((unit) => (
-                        <SelectItem key={unit} value={unit}>
-                          {unit}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Input className="h-10" placeholder="Enter a unique name" {...field} />
                 </FormControl>
-                <FormMessage />
+                <FormMessage className="text-xs" />
               </FormItem>
             )}
           />
-        </div>
-        <div className="mt-2">
-          <p className="text-xs text-muted-foreground">
-            Enter a number or paste dimensions in the format: 10x20x30mm
-          </p>
-        </div>
-        <div className="flex items-center justify-between">
-          <Button type="submit">Submit</Button>
           <FormField
             control={form.control}
-            name="sortable"
+            name="color"
             render={({ field }) => (
-              <FormItem className="flex items-center space-x-2">
-                <FormLabel htmlFor="sort-dimensions" className="mb-0">
-                  Sort dimensions
-                </FormLabel>
+              <FormItem>
+                <FormLabel>Color</FormLabel>
                 <FormControl>
-                  <Switch
-                    id="sort-dimensions"
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
+                  <Input
+                    type="color"
+                    className="h-10 w-12 cursor-pointer p-1.5"
+                    {...field}
+                    value={field.value || draftColor}
                   />
                 </FormControl>
               </FormItem>
             )}
           />
         </div>
+
+        <fieldset className="min-w-0" aria-describedby={hintId}>
+          <legend className="sr-only">Dimensions</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {renderDimensionField('width', 'Width')}
+            {renderDimensionField('height', 'Height')}
+            {renderDimensionField('length', 'Length')}
+          </div>
+          <p id={hintId} className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Paste 10 × 20 × 30 mm into any dimension field.
+          </p>
+        </fieldset>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <FormField
+            control={form.control}
+            name="unit"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormLabel>Unit</FormLabel>
+                <FormControl>
+                  <select
+                    className="h-9 min-w-16 rounded-md border border-input bg-card px-2 text-base shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none md:text-sm"
+                    {...field}
+                  >
+                    {Object.values(UnitEnum).map((unit) => (
+                      <option key={unit} value={unit}>{unit}</option>
+                    ))}
+                  </select>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="sortable"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormLabel>Sort dimensions</FormLabel>
+                <FormControl>
+                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <div className="flex gap-2">
+          <Button type="submit" className="h-10 flex-1">
+            {editingProduct ? <Check /> : <Plus />}
+            {editingProduct ? 'Save changes' : 'Add product'}
+          </Button>
+          {editingProduct && onEditingDone && (
+            <Button
+              className="h-10"
+              type="button"
+              variant="outline"
+              onClick={() => {
+                resetDraft();
+                onEditingDone();
+              }}
+            >
+              Cancel
+            </Button>
+          )}
+        </div>
       </form>
+      <p role="status" className="sr-only">{status}</p>
     </Form>
   );
 }
