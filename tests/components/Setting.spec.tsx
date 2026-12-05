@@ -85,12 +85,18 @@ describe('Setting', () => {
   });
 
   it('reorders products with the keyboard drag handle', async () => {
-    const { getByRole } = render(
+    const { getByRole, getByText } = render(
       <Setting products={sampleProducts} setProducts={mockSetProducts} />
     );
     const handle = getByRole('button', { name: 'Reorder product: Product A' });
     (handle.element() as HTMLButtonElement).focus();
-    await userEvent.keyboard('{Space}{ArrowDown}{Space}');
+    await userEvent.keyboard(' ');
+    await expect.element(handle).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.keyboard('{ArrowDown}');
+    await expect
+      .element(getByText('Draggable item Product A was moved over droppable area Product B.'))
+      .toBeInTheDocument();
+    await userEvent.keyboard(' ');
     expect(mockSetProducts).toHaveBeenCalledWith([productB, productA]);
   });
 });

@@ -1,4 +1,4 @@
-import { productSchema } from '@/common/schemas';
+import { productFormSchema } from '@/common/schemas';
 import { Product, ProductFormProps, UnitEnum } from '@/common/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,7 +46,7 @@ export function ProductForm({
   const [draftColor, setDraftColor] = useState(() => generateProductColor(products));
   const [status, setStatus] = useState('');
   const form = useForm<Product>({
-    resolver: zodResolver(productSchema),
+    resolver: zodResolver(productFormSchema),
     defaultValues: newProduct,
   });
 
